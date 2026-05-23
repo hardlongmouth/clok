@@ -1,0 +1,17 @@
+﻿{
+  "name": "排班闹钟",
+  "short_name": "排班闹钟",
+  "description": "导入排班表，自动标注日历并设置闹钟",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F2F2F7",
+  "theme_color": "#007AFF",
+  "icons": [
+    {
+      "src": "icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

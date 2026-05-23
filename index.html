@@ -1,0 +1,437 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="排班闹钟">
+<meta name="theme-color" content="#007AFF">
+<title>排班闹钟</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --blue:#007AFF;--green:#34C759;--red:#FF3B30;--orange:#FF9500;
+  --bg:#F2F2F7;--card:#FFFFFF;--text:#1C1C1E;--sub:#8E8E93;
+  --sep:#E5E5EA;--shadow:0 1px 3px rgba(0,0,0,.08);
+  --radius:12px;--safe-bottom:env(safe-area-inset-bottom,16px);
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#000;--card:#1C1C1E;--text:#FFF;--sub:#98989D;--sep:#38383A;--shadow:none}
+}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','PingFang SC',sans-serif;
+  background:var(--bg);color:var(--text);min-height:100vh;
+  -webkit-font-smoothing:antialiased;padding-bottom:var(--safe-bottom);
+}
+.app{max-width:500px;margin:0 auto;padding:16px}
+header{padding:20px 0 12px;text-align:center}
+header h1{font-size:28px;font-weight:700;letter-spacing:-.3px}
+header p{color:var(--sub);font-size:14px;margin-top:4px}
+
+.card{
+  background:var(--card);border-radius:var(--radius);padding:16px;
+  margin-bottom:16px;box-shadow:var(--shadow);
+}
+.card-title{font-size:15px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.card-title .icon{font-size:20px}
+
+.upload-zone{
+  border:2px dashed var(--sep);border-radius:var(--radius);padding:32px 16px;
+  text-align:center;cursor:pointer;transition:all .2s;
+}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--blue);background:rgba(0,122,255,.05)}
+.upload-zone .big{font-size:40px;margin-bottom:8px}
+.upload-zone p{color:var(--sub);font-size:13px}
+.upload-zone input{display:none}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:10px 20px;border-radius:20px;font-size:15px;font-weight:600;
+  border:none;cursor:pointer;transition:all .2s;font-family:inherit;
+}
+.btn-primary{background:var(--blue);color:#FFF}
+.btn-primary:active{opacity:.7}
+.btn-outline{background:transparent;color:var(--blue);border:1.5px solid var(--blue)}
+.btn-outline:active{background:rgba(0,122,255,.1)}
+.btn-sm{padding:6px 14px;font-size:13px}
+.btn-block{display:flex;width:100%}
+
+select,input[type=time]{
+  font-family:inherit;font-size:15px;padding:8px 12px;
+  border:1px solid var(--sep);border-radius:8px;background:var(--card);
+  color:var(--text);width:100%;-webkit-appearance:none;
+}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%238E8E93' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+
+.row{display:flex;gap:12px;align-items:center}
+.row>*{flex:1}
+
+.calendar-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.calendar-header .month{font-size:17px;font-weight:600}
+.calendar-header button{
+  width:32px;height:32px;border-radius:50%;border:none;background:var(--sep);
+  font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  color:var(--text);
+}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.calendar-grid .day-label{font-size:11px;color:var(--sub);padding:4px 0;font-weight:500}
+.calendar-grid .day-cell{
+  aspect-ratio:1;display:flex;align-items:center;justify-content:center;
+  border-radius:50%;font-size:14px;font-weight:500;cursor:default;position:relative;
+  transition:all .15s;
+}
+.day-cell.other-month{color:var(--sub);opacity:.4}
+.day-cell.today{border:2px solid var(--blue);font-weight:700}
+.day-cell.has-shift{background:var(--green);color:#FFF;font-weight:700}
+.day-cell.has-shift.today{border-color:var(--green);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--green)}
+
+.shift-list{margin-top:12px}
+.shift-item{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 12px;border-radius:8px;background:rgba(52,199,89,.08);
+  margin-bottom:6px;font-size:14px;
+}
+.shift-item .date{font-weight:600}
+.shift-item .time{color:var(--sub)}
+.shift-count{
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--green);color:#FFF;font-size:11px;font-weight:700;
+  min-width:20px;height:20px;border-radius:10px;padding:0 6px;
+}
+
+.alarm-time-row{display:flex;gap:12px;align-items:center}
+.alarm-time-row input[type=time]{flex:1}
+
+.preview-box{
+  background:var(--bg);border-radius:8px;padding:12px;margin-top:12px;
+  max-height:200px;overflow-y:auto;font-size:12px;color:var(--sub);
+}
+.preview-box div{margin-bottom:4px}
+
+.toast{
+  position:fixed;bottom:80px;left:50%;transform:translateX(-50%);
+  background:#1C1C1E;color:#FFF;padding:10px 24px;border-radius:20px;
+  font-size:14px;font-weight:500;z-index:999;opacity:0;transition:opacity .3s;
+  pointer-events:none;
+}
+.toast.show{opacity:1}
+
+.hidden{display:none!important}
+.mb-8{margin-bottom:8px}
+.mt-12{margin-top:12px}
+.text-center{text-align:center}
+.text-sub{color:var(--sub);font-size:13px}
+.tag{
+  display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;
+  background:rgba(0,122,255,.12);color:var(--blue);margin-left:6px;
+}
+
+@media(max-width:380px){
+  .app{padding:12px}
+  .card{padding:12px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>📅 排班闹钟</h1>
+    <p>导入排班 · 日历标注 · 自动闹钟</p>
+  </header>
+
+  <div class="card" id="card-upload">
+    <div class="card-title"><span class="icon">📥</span>导入排班表</div>
+    <div class="upload-zone" id="upload-zone">
+      <div class="big">📁</div>
+      <p>点击或拖拽 Excel 文件</p>
+      <p style="font-size:11px;margin-top:4px">支持 .xlsx / .xls</p>
+      <input type="file" id="file-input" accept=".xlsx,.xls">
+    </div>
+    <div id="upload-status" class="hidden mt-12 text-sub text-center"></div>
+  </div>
+
+  <div class="card hidden" id="card-mapping">
+    <div class="card-title"><span class="icon">🔧</span>识别设置</div>
+    <div class="row mb-8">
+      <select id="col-date"><option value="">选择日期列</option></select>
+      <select id="col-shift"><option value="">选择班次/时间列</option></select>
+    </div>
+    <button class="btn btn-primary btn-block" id="btn-parse">🔍 解析排班</button>
+    <div id="mapping-status" class="hidden mt-12 text-sub text-center"></div>
+  </div>
+
+  <div class="card hidden" id="card-calendar">
+    <div class="card-title">
+      <span class="icon">🗓️</span>排班日历
+      <span class="shift-count" id="shift-count-badge">0</span>
+    </div>
+    <div class="calendar-header">
+      <button id="btn-prev">◀</button>
+      <span class="month" id="month-label"></span>
+      <button id="btn-next">▶</button>
+    </div>
+    <div class="calendar-grid" id="calendar-grid"></div>
+    <div class="shift-list hidden" id="shift-list"></div>
+  </div>
+
+  <div class="card hidden" id="card-alarm">
+    <div class="card-title"><span class="icon">⏰</span>闹钟设置</div>
+    <div class="alarm-time-row mb-8">
+      <label style="font-size:14px;white-space:nowrap">闹钟时间</label>
+      <input type="time" id="alarm-time" value="07:00">
+      <button class="btn btn-outline btn-sm" id="btn-preview">预览</button>
+    </div>
+    <div class="preview-box hidden" id="preview-box"></div>
+    <button class="btn btn-primary btn-block mt-12" id="btn-export">
+      📤 导出日历闹钟 (.ics)
+    </button>
+    <p class="text-sub text-center mt-12">
+      导入到 iPhone：用 Safari 打开下载的 .ics 文件，选择「添加到日历」即可
+    </p>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<script>
+(function(){
+var $=function(id){return document.getElementById(id);};
+var STATE={
+  rawRows:[],
+  shifts:new Map(),
+  alarmTime:'07:00',
+  calYear:new Date().getFullYear(),
+  calMonth:new Date().getMonth()
+};
+var WDAY=['日','一','二','三','四','五','六'];
+
+function toast(msg){
+  var el=$('toast');el.textContent=msg;el.classList.add('show');
+  clearTimeout(el._t);el._t=setTimeout(function(){el.classList.remove('show');},2000);
+}
+
+// Upload
+$('upload-zone').addEventListener('click',function(){$('file-input').click();});
+var uz=$('upload-zone');
+uz.addEventListener('dragover',function(e){e.preventDefault();uz.classList.add('dragover');});
+uz.addEventListener('dragleave',function(){uz.classList.remove('dragover');});
+uz.addEventListener('drop',function(e){e.preventDefault();uz.classList.remove('dragover');var f=e.dataTransfer.files[0];if(f)handleFile(f);});
+$('file-input').addEventListener('change',function(){var f=$('file-input').files[0];if(f)handleFile(f);});
+
+function handleFile(file){
+  if(!file.name.match(/\.xlsx?$/i)){toast('请选择 Excel 文件');return;}
+  var reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      var wb=XLSX.read(e.target.result,{type:'array'});
+      var sn=wb.SheetNames[0];
+      var sheet=wb.Sheets[sn];
+      var rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:''});
+      if(!rows.length||!rows[0].length){toast('表格为空');return;}
+      var headers=rows[0].map(function(h,i){return String(h||'列'+(i+1)).trim();});
+      STATE.rawRows=rows.slice(1);
+
+      $('upload-status').classList.remove('hidden');
+      $('upload-status').textContent='✅ 已加载：'+file.name+'（'+headers.length+' 列，'+STATE.rawRows.length+' 行）';
+
+      var optHtml='<option value="">选择日期列</option>'+headers.map(function(h,i){return '<option value="'+i+'">'+h+'</option>';}).join('');
+      $('col-date').innerHTML=optHtml;
+      $('col-shift').innerHTML='<option value="">选择班次/时间列</option>'+headers.map(function(h,i){return '<option value="'+i+'">'+h+'</option>';}).join('');
+
+      headers.forEach(function(h,i){
+        var hl=h.toLowerCase();
+        if(/(日期|date|时间|time|日)/.test(hl)&&$('col-date').value==='')$('col-date').value=i;
+        if(/(班|shift|时段|安排|备注)/.test(hl)&&$('col-shift').value==='')$('col-shift').value=i;
+      });
+      if($('col-date').value==='')$('col-date').value='0';
+      $('card-mapping').classList.remove('hidden');
+    }catch(err){toast('解析失败：'+err.message);}
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// Parse
+$('btn-parse').addEventListener('click',function(){
+  var dc=parseInt($('col-date').value);
+  var sc=parseInt($('col-shift').value);
+  if(isNaN(dc)){toast('请选择日期列');return;}
+
+  STATE.shifts.clear();
+  STATE.rawRows.forEach(function(row){
+    var rd=row[dc];
+    var sl=isNaN(sc)?'':String(row[sc]||'').trim();
+    if(!rd&&rd!==0)return;
+
+    var d=null;
+    if(typeof rd==='number'){
+      var pc=XLSX.SSF.parse_date_code(rd);
+      if(pc)d=new Date(pc.y,pc.m-1,pc.d);
+    }
+    if(!d&&typeof rd==='string'){
+      var s=rd.trim();
+      var m=s.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+      if(m)d=new Date(+m[1],+m[2]-1,+m[3]);
+      if(!d){m=s.match(/^(\d{1,2})[-/.](\d{1,2})$/);if(m)d=new Date(STATE.calYear,+m[1]-1,+m[2]);}
+      if(!d){var nd=new Date(s);if(!isNaN(nd.getTime()))d=nd;}
+    }
+    if(rd instanceof Date&&!isNaN(rd.getTime()))d=rd;
+    if(!d||isNaN(d.getTime()))return;
+
+    var key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    if(!STATE.shifts.has(key))STATE.shifts.set(key,{date:d,shiftLabel:sl,key:key});
+  });
+
+  if(STATE.shifts.size===0){toast('未识别到排班日期，请检查列选择');return;}
+
+  var first=Array.from(STATE.shifts.values()).sort(function(a,b){return a.date-b.date;})[0];
+  STATE.calYear=first.date.getFullYear();
+  STATE.calMonth=first.date.getMonth();
+
+  renderCal();
+  $('card-calendar').classList.remove('hidden');
+  $('card-alarm').classList.remove('hidden');
+  $('mapping-status').classList.remove('hidden');
+  $('mapping-status').textContent='✅ 识别到 '+STATE.shifts.size+' 个排班日';
+  toast('识别到 '+STATE.shifts.size+' 个排班日');
+});
+
+// Calendar
+function renderCal(){
+  var y=STATE.calYear,m=STATE.calMonth;
+  $('month-label').textContent=y+'年 '+(m+1)+'月';
+
+  var g=WDAY.map(function(d){return '<div class="day-label">'+d+'</div>';}).join('');
+  var fd=new Date(y,m,1).getDay();
+  var dim=new Date(y,m+1,0).getDate();
+  var pdim=new Date(y,m,0).getDate();
+  var today=new Date();
+  var tkey=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+
+  for(var i=fd-1;i>=0;i--){
+    var day=pdim-i;
+    var key=m===0?(y-1)+'-12-'+String(day).padStart(2,'0'):y+'-'+String(m).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+    var hs=STATE.shifts.has(key);
+    g+='<div class="day-cell other-month'+(hs?' has-shift':'')+'">'+day+'</div>';
+  }
+  for(var day=1;day<=dim;day++){
+    var key=y+'-'+String(m+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+    var hs=STATE.shifts.has(key),isT=key===tkey;
+    var cls='day-cell';
+    if(hs)cls+=' has-shift';
+    if(isT)cls+=' today';
+    g+='<div class="'+cls+'" data-key="'+key+'">'+day+'</div>';
+  }
+  var tc=fd+dim,rem=tc%7===0?0:7-tc%7;
+  for(var day=1;day<=rem;day++){
+    var key=m===11?(y+1)+'-01-'+String(day).padStart(2,'0'):y+'-'+String(m+2).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+    var hs=STATE.shifts.has(key);
+    g+='<div class="day-cell other-month'+(hs?' has-shift':'')+'">'+day+'</div>';
+  }
+
+  $('calendar-grid').innerHTML=g;
+  $('shift-count-badge').textContent=STATE.shifts.size;
+
+  var cells=$('calendar-grid').querySelectorAll('.day-cell.has-shift:not(.other-month)');
+  cells.forEach(function(c){c.addEventListener('click',function(){showDetail(c.dataset.key);});c.style.cursor='pointer';});
+}
+
+function showDetail(key){
+  var s=STATE.shifts.get(key);if(!s)return;
+  var d=s.date;
+  var ds=d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate()+' ('+WDAY[d.getDay()]+')';
+  $('shift-list').innerHTML='<div class="shift-item"><span class="date">'+ds+'</span><span class="time">'+(s.shiftLabel||'上班')+'</span></div>';
+  $('shift-list').classList.remove('hidden');
+}
+
+$('btn-prev').addEventListener('click',function(){
+  if(STATE.calMonth===0){STATE.calMonth=11;STATE.calYear--;}else STATE.calMonth--;
+  renderCal();
+});
+$('btn-next').addEventListener('click',function(){
+  if(STATE.calMonth===11){STATE.calMonth=0;STATE.calYear++;}else STATE.calMonth++;
+  renderCal();
+});
+
+// Alarm & Export
+$('alarm-time').addEventListener('change',function(){STATE.alarmTime=$('alarm-time').value;});
+
+$('btn-preview').addEventListener('click',function(){
+  var shifts=getSortedShifts();if(!shifts.length){toast('请先解析排班');return;}
+  STATE.alarmTime=$('alarm-time').value;
+  var parts=STATE.alarmTime.split(':'),h=+parts[0],m=+parts[1];
+  var p=shifts.slice(0,10).map(function(s){
+    var ds=s.date.getFullYear()+'/'+(s.date.getMonth()+1)+'/'+s.date.getDate()+' '+WDAY[s.date.getDay()];
+    return '<div>⏰ '+ds+' '+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+' '+(s.shiftLabel||'上班')+'</div>';
+  }).join('');
+  if(shifts.length>10)p+='<div style="color:var(--blue);margin-top:4px">...共 '+shifts.length+' 条</div>';
+  $('preview-box').innerHTML=p;
+  $('preview-box').classList.remove('hidden');
+});
+
+function getSortedShifts(){
+  return Array.from(STATE.shifts.values()).sort(function(a,b){return a.date-b.date;});
+}
+
+$('btn-export').addEventListener('click',function(){
+  var shifts=getSortedShifts();if(!shifts.length){toast('请先解析排班');return;}
+  STATE.alarmTime=$('alarm-time').value;
+  var ics=genICS(shifts,STATE.alarmTime);
+  var blob=new Blob([ics],{type:'text/calendar;charset=utf-8'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');
+  a.href=url;
+  a.download='排班闹钟_'+(STATE.calYear)+String(STATE.calMonth+1).padStart(2,'0')+'.ics';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast('已导出 '+shifts.length+' 条闹钟');
+});
+
+function escICS(s){return String(s).replace(/[\\;,]/g,function(c){return '\\'+c;}).replace(/\n/g,'\\n');}
+function fmtICS(d,t){
+  var parts=t.split(':'),h=+parts[0],mi=+parts[1];
+  return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'T'+String(h).padStart(2,'0')+String(mi).padStart(2,'0')+'00';
+}
+
+function genICS(shifts,alarmTime){
+  var lines=[
+    'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Clok//ShiftAlarm//CN',
+    'CALSCALE:GREGORIAN','METHOD:PUBLISH',
+    'X-WR-CALNAME:排班闹钟','X-WR-CALDESC:排班闹钟 - 上班日自动提醒',
+    'X-APPLE-CALENDAR-COLOR:#34C759'
+  ];
+
+  shifts.forEach(function(s){
+    var dtS=fmtICS(s.date,alarmTime);
+    var parts=alarmTime.split(':'),h=+parts[0],m=+parts[1];
+    var ed=new Date(s.date);ed.setHours(h,m+30,0,0);
+    var dtE=fmtICS(ed,String(ed.getHours()).padStart(2,'0')+':'+String(ed.getMinutes()).padStart(2,'0'));
+    var summary=s.shiftLabel?'⏰ 上班闹钟 - '+s.shiftLabel:'⏰ 上班闹钟';
+
+    lines.push(
+      'BEGIN:VEVENT','DTSTART:'+dtS,'DTEND:'+dtE,
+      'SUMMARY:'+escICS(summary),
+      'DESCRIPTION:'+escICS('今天要上班哦！'+(s.shiftLabel?' 班次：'+s.shiftLabel:'')),
+      'BEGIN:VALARM','TRIGGER;VALUE=DATE-TIME:'+dtS,'ACTION:DISPLAY',
+      'DESCRIPTION:⏰ 该起床啦！今天要上班哦！','END:VALARM',
+      'BEGIN:VALARM','TRIGGER;VALUE=DATE-TIME:'+dtS,'ACTION:AUDIO',
+      'ATTACH;VALUE=URI:Basso','END:VALARM',
+      'END:VEVENT'
+    );
+  });
+
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n');
+}
+
+// Service Worker
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
+}
+})();
+</script>
+</body>
+</html>
